@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Armalytix to Xero Bank Import Converter</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: #f5f4f0;
+    min-height: 100vh;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 3rem 1rem 5rem;
+    color: #1a1a18;
+  }
+
+  .card {
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.08), 0 4px 24px rgba(0,0,0,0.06);
+    padding: 2.5rem;
+    width: 100%;
+    max-width: 700px;
+  }
+
+  .logo-row { display: flex; align-items: center; gap: 10px; margin-bottom: 2rem; }
+  .logo-icon {
+    width: 36px; height: 36px; background: #1ab4d7; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .logo-icon svg { display: block; }
+  .logo-text { font-size: 15px; font-weight: 600; color: #1a1a18; }
+
+  .drop-zone {
+    border: 2px dashed #d0cec8; border-radius: 12px; padding: 3rem 2rem;
+    text-align: center; cursor: pointer; transition: border-color 0.15s, background 0.15s;
+    background: #fafaf8; position: relative;
+  }
+  .drop-zone:hover, .drop-zone.dragover { border-color: #1ab4d7; background: #f0fbfd; }
+  .drop-zone input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+  .drop-icon {
+    width: 48px; height: 48px; background: #eef9fc; border-radius: 12px;
+    display: flex; align-items: center; justify-content: center; margin: 0 auto 16px;
+  }
+  .drop-title { font-size: 15px; font-weight: 600; color: #1a1a18; margin-bottom: 4px; }
+  .drop-sub { font-size: 13px; color: #888; }
+
+  .stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin: 1.5rem 0; }
+  .stat { background: #f5f4f0; border-radius: 10px; padding: 12px 14px; }
+  .stat-label { font-size: 11px; color: #888; font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px; }
+  .stat-value { font-size: 20px; font-weight: 600; color: #1a1a18; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .preview-wrap { border: 1px solid #ebebeb; border-radius: 10px; overflow: hidden; margin-bottom: 1.5rem; }
+  .preview-head {
+    background: #f5f4f0; padding: 8px 14px; font-size: 11px; font-weight: 600;
+    color: #888; text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 1px solid #ebebeb;
+  }
+  .preview-scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th { padding: 8px 10px; text-align: left; color: #888; font-weight: 500; border-bottom: 1px solid #ebebeb; white-space: nowrap; }
+  td { padding: 7px 10px; color: #1a1a18; border-bottom: 1px solid #f2f2f2; max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  tr:last-child td { border-bottom: none; }
+  .amount-neg { color: #c0392b; font-weight: 500; }
+  .amount-pos { color: #27ae60; font-weight: 500; }
+
+  .badge { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+  .badge-travel   { background: #e8f4fd; color: #1a6fa8; }
+  .badge-parking  { background: #fef3e2; color: #a05c00; }
+  .badge-hotel    { background: #eef7ee; color: #2a7a2a; }
+  .badge-bank     { background: #f3eefe; color: #6b3fa0; }
+  .badge-unmatched { background: #f5f4f0; color: #999; }
+
+  .btn-primary {
+    display: block; width: 100%; padding: 13px; background: #1ab4d7; color: #fff;
+    border: none; border-radius: 10px; font-size: 14px; font-weight: 600;
+    cursor: pointer; transition: background 0.15s; margin-bottom: 10px;
+  }
+  .btn-primary:hover { background: #17a3c4; }
+  .btn-secondary {
+    display: block; width: 100%; padding: 11px; background: transparent; color: #888;
+    border: 1px solid #ddd; border-radius: 10px; font-size: 13px; cursor: pointer;
+    transition: background 0.15s; margin-bottom: 10px;
+  }
+  .btn-secondary:hover { background: #f5f4f0; }
+  .btn-ghost { background: none; border: none; color: #1ab4d7; font-size: 12px; cursor: pointer; padding: 0; font-family: inherit; text-decoration: underline; }
+
+  .rules-section { margin-top: 1.5rem; border-top: 1px solid #ebebeb; padding-top: 1.5rem; }
+  .rules-toggle { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+  .rules-title { font-size: 12px; font-weight: 600; color: #555; text-transform: uppercase; letter-spacing: 0.05em; }
+
+  .rules-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 10px; }
+  .rules-table th { padding: 6px 6px; text-align: left; color: #aaa; font-weight: 500; font-size: 11px; border-bottom: 1px solid #f0f0f0; }
+  .rules-table td { padding: 4px 3px; vertical-align: middle; }
+  .rules-table input[type="text"] {
+    width: 100%; padding: 5px 7px; border: 1px solid #e8e8e8; border-radius: 6px;
+    font-size: 12px; font-family: inherit; color: #1a1a18; background: #fafaf8; outline: none;
+  }
+  .rules-table input[type="text"]:focus { border-color: #1ab4d7; background: #fff; }
+
+  .del-btn { background: none; border: none; color: #ccc; cursor: pointer; font-size: 16px; padding: 0 4px; line-height: 1; font-family: inherit; }
+  .del-btn:hover { color: #c0392b; }
+
+  .add-rule-btn {
+    background: none; border: 1px dashed #ccc; color: #888; border-radius: 7px;
+    font-size: 12px; padding: 6px 12px; cursor: pointer; font-family: inherit; transition: border-color 0.15s;
+  }
+  .add-rule-btn:hover { border-color: #1ab4d7; color: #1ab4d7; }
+
+  .warn-box {
+    background: #fffbf0; border: 1px solid #ffe58a; border-radius: 8px;
+    padding: 10px 14px; font-size: 12px; color: #7a5c00; margin-bottom: 1rem; display: none;
+  }
+
+  .error {
+    background: #fdf0f0; border: 1px solid #f5c6c6; color: #c0392b;
+    border-radius: 8px; padding: 10px 14px; font-size: 13px; margin-top: 12px;
+  }
+
+  .mapping { margin-top: 1rem; font-size: 11px; color: #bbb; line-height: 1.8; }
+
+  #result { display: none; }
+  #rules-body-wrap { display: none; }
+</style>
+</head>
+<body>
+
+<div class="card">
+  <div class="logo-row">
+    <div class="logo-icon">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+        <path d="M3 6h14M3 10h10M3 14h7" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div class="logo-text">Armalytix to Xero Bank Import Converter</div>
+  </div>
+
+  <div id="upload-section">
+    <div class="drop-zone" id="drop-zone">
+      <input type="file" accept=".csv" id="file-input" />
+      <div class="drop-icon">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+          <path d="M12 3v12M8 11l4-4 4 4" stroke="#1ab4d7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M4 17v1a2 2 0 002 2h12a2 2 0 002-2v-1" stroke="#1ab4d7" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="drop-title">Drop your Armalytix CSV here</div>
+      <div class="drop-sub">or click to browse &nbsp;·&nbsp; .csv files only</div>
+    </div>
+    <div id="error-msg" style="display:none" class="error"></div>
+  </div>
+
+  <div id="result">
+    <div class="stats">
+      <div class="stat">
+        <div class="stat-label">Source file</div>
+        <div class="stat-value" id="stat-file" title="">—</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Transactions</div>
+        <div class="stat-value" id="stat-rows">—</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Unmatched</div>
+        <div class="stat-value" id="stat-unmatched">—</div>
+      </div>
+    </div>
+
+    <div id="warn-unmatched" class="warn-box"></div>
+
+    <div class="preview-wrap">
+      <div class="preview-head">Preview — first 8 rows</div>
+      <div class="preview-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th><th>Amount</th><th>Payee</th><th>Description</th><th>Reference</th><th>*AccountCode</th><th>*TaxType</th><th>Category</th>
+            </tr>
+          </thead>
+          <tbody id="preview-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <button class="btn-primary" id="download-btn">⬇ Download xero_import.csv</button>
+    <button class="btn-secondary" id="reset-btn">Convert another file</button>
+
+    <div class="rules-section">
+      <div class="rules-toggle">
+        <span class="rules-title">Categorisation rules</span>
+        <button class="btn-ghost" id="toggle-rules">Show / edit rules</button>
+      </div>
+      <div id="rules-body-wrap">
+        <table class="rules-table">
+          <thead>
+            <tr>
+              <th style="width:18%">Category</th>
+              <th style="width:38%">Keywords (comma-separated)</th>
+              <th style="width:14%">*AccountCode</th>
+              <th style="width:24%">*TaxType</th>
+              <th style="width:6%"></th>
+            </tr>
+          </thead>
+          <tbody id="rules-tbody"></tbody>
+        </table>
+        <button class="add-rule-btn" id="add-rule-btn">+ Add rule</button>
+        <p style="font-size:11px;color:#bbb;margin-top:8px;">Rules checked top to bottom — first match wins. Keywords are case-insensitive, matched against Payee + Description.</p>
+      </div>
+    </div>
+
+    <div class="mapping">
+      booking_date → Date &nbsp;·&nbsp; amount → Amount &nbsp;·&nbsp; merchantName → Payee &nbsp;·&nbsp;
+      cleansed_description → Description &nbsp;·&nbsp; reference → Reference
+    </div>
+  </div>
+</div>
+
+<script>
+  let rules = [
+    {
+      category: 'Travel',
+      keywords: 'tfl,train,taxi,uber,bolt,pret,starbucks,costa,caffe nero,just eat,deliveroo,uber eats,coffee,rail,bus,coach,eurostar,heathrow,gatwick,stansted,luton,city airport,tube,overground,dlr,elizabeth line,national rail,trainline,lner,gwr,avanti,southeastern,southern,thameslink,crosscountry',
+      accountCode: '301',
+      taxType: 'Zero Rated Expenses'
+    },
+    {
+      category: 'Parking',
+      keywords: 'parking,car park,ncp,q-park,ringgo,justpark,vinci park,ukpc,penalty charge,pcn',
+      accountCode: '302',
+      taxType: '20% (VAT on Expenses)'
+    },
+    {
+      category: 'Hotel',
+      keywords: 'hotel,inn,lodge,motel,marriott,hilton,ibis,premier inn,travelodge,holiday inn,radisson,sheraton,hyatt,novotel,sofitel,crowne plaza,doubletree,best western,airbnb,booking.com,expedia,accor',
+      accountCode: '301',
+      taxType: '20% (VAT on Expenses)'
+    },
+    {
+      category: 'Bank charges',
+      keywords: 'charge,fee,interest,annual fee,late payment,overlimit,foreign transaction,cash advance,service charge,administration fee,bank fee',
+      accountCode: '700',
+      taxType: 'Exempt Expenses'
+    }
+  ];
+
+  let currentRows = [];
+
+  const dropZone      = document.getElementById('drop-zone');
+  const fileInput     = document.getElementById('file-input');
+  const uploadSection = document.getElementById('upload-section');
+  const resultSection = document.getElementById('result');
+  const errorMsg      = document.getElementById('error-msg');
+  const rulesBodyWrap = document.getElementById('rules-body-wrap');
+  const rulesTbody    = document.getElementById('rules-tbody');
+
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault(); dropZone.classList.remove('dragover');
+    if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+  });
+  fileInput.addEventListener('change', e => { if (e.target.files[0]) handleFile(e.target.files[0]); });
+
+  document.getElementById('download-btn').addEventListener('click', () => {
+    syncRulesFromDOM();
+    const categorised = currentRows.map(r => categorise(r));
+    const csv = buildCSV(categorised);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'xero_import.csv'; a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  document.getElementById('reset-btn').addEventListener('click', () => {
+    resultSection.style.display = 'none';
+    uploadSection.style.display = 'block';
+    errorMsg.style.display = 'none';
+    fileInput.value = '';
+    currentRows = [];
+  });
+
+  document.getElementById('toggle-rules').addEventListener('click', () => {
+    const open = rulesBodyWrap.style.display === 'block';
+    rulesBodyWrap.style.display = open ? 'none' : 'block';
+    document.getElementById('toggle-rules').textContent = open ? 'Show / edit rules' : 'Hide rules';
+    if (!open) renderRulesTable();
+  });
+
+  document.getElementById('add-rule-btn').addEventListener('click', () => {
+    syncRulesFromDOM();
+    rules.push({ category: '', keywords: '', accountCode: '', taxType: '' });
+    renderRulesTable();
+  });
+
+  function renderRulesTable() {
+    rulesTbody.innerHTML = '';
+    rules.forEach((rule, i) => {
+      const tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td><input type="text" data-i="'+i+'" data-f="category" value="'+esc(rule.category)+'" placeholder="e.g. Travel" /></td>' +
+        '<td><input type="text" data-i="'+i+'" data-f="keywords" value="'+esc(rule.keywords)+'" placeholder="keyword1, keyword2" /></td>' +
+        '<td><input type="text" data-i="'+i+'" data-f="accountCode" value="'+esc(rule.accountCode)+'" placeholder="e.g. 301" /></td>' +
+        '<td><input type="text" data-i="'+i+'" data-f="taxType" value="'+esc(rule.taxType)+'" placeholder="e.g. Zero Rated" /></td>' +
+        '<td><button class="del-btn" data-i="'+i+'" title="Delete rule">\xd7</button></td>';
+      rulesTbody.appendChild(tr);
+    });
+    rulesTbody.querySelectorAll('.del-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        syncRulesFromDOM();
+        rules.splice(parseInt(btn.dataset.i), 1);
+        renderRulesTable();
+        if (currentRows.length) refreshPreview();
+      });
+    });
+    rulesTbody.querySelectorAll('input').forEach(inp => {
+      inp.addEventListener('input', () => {
+        syncRulesFromDOM();
+        if (currentRows.length) refreshPreview();
+      });
+    });
+  }
+
+  function syncRulesFromDOM() {
+    rulesTbody.querySelectorAll('input').forEach(inp => {
+      const i = parseInt(inp.dataset.i), f = inp.dataset.f;
+      if (rules[i]) rules[i][f] = inp.value;
+    });
+  }
+
+  function esc(s) { return (s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+
+  function categorise(row) {
+    const haystack = (row[2] + ' ' + row[3]).toLowerCase();
+    for (const rule of rules) {
+      const kws = rule.keywords.split(',').map(k => k.trim().toLowerCase()).filter(Boolean);
+      if (kws.some(k => haystack.includes(k))) {
+        return [...row, rule.accountCode || '', rule.taxType || '', rule.category || ''];
+      }
+    }
+    return [...row, '', '', 'Unmatched'];
+  }
+
+  function handleFile(file) {
+    if (!file.name.toLowerCase().endsWith('.csv')) { showError('Please upload a .csv file.'); return; }
+    errorMsg.style.display = 'none';
+    const reader = new FileReader();
+    reader.onload = e => {
+      try {
+        const rows = convert(e.target.result);
+        if (!rows.length) { showError('No transactions found — check the file format.'); return; }
+        currentRows = rows;
+        showResult(file.name, rows);
+      } catch(err) {
+        showError('Could not parse file. Make sure it is the correct Armalytix export format.');
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  function parseCSVText(text) {
+    const lines = text.trim().split('\n');
+    const headers = splitLine(lines[0]);
+    return lines.slice(1).map(line => {
+      const vals = splitLine(line), row = {};
+      headers.forEach((h,i) => row[h.trim()] = (vals[i]||'').trim());
+      return row;
+    });
+  }
+
+  function splitLine(line) {
+    const vals = []; let cur = '', inQ = false;
+    for (let i = 0; i < line.length; i++) {
+      if (line[i] === '"') { inQ = !inQ; }
+      else if (line[i] === ',' && !inQ) { vals.push(cur); cur = ''; }
+      else { cur += line[i]; }
+    }
+    vals.push(cur);
+    return vals.map(v => v.replace(/^"|"$/g, ''));
+  }
+
+  function convert(text) {
+    return parseCSVText(text)
+      .filter(r => r.booking_date || r.amount)
+      .map(r => {
+        const merchant = (r.merchantName||'').trim();
+        const cleansed = (r.cleansed_description||'').trim();
+        const desc     = (r.description||'').trim();
+        return [
+          (r.booking_date||'').trim(),
+          (parseFloat(r.amount)||0).toFixed(2),
+          merchant || cleansed || desc,
+          cleansed || desc,
+          (r.reference||'').trim()
+        ];
+      });
+  }
+
+  function buildCSV(rows) {
+    const headers = ['Date','Amount','Payee','Description','Reference','*AccountCode','*TaxType'];
+    const lines = [headers.map(h => '"'+h+'"').join(',')];
+    rows.forEach(row => {
+      lines.push(row.slice(0,7).map(v => '"'+String(v).replace(/"/g,'""')+'"').join(','));
+    });
+    return lines.join('\r\n');
+  }
+
+  function badgeHTML(cat) {
+    const map = { 'Travel':'badge-travel','Parking':'badge-parking','Hotel':'badge-hotel','Bank charges':'badge-bank','Unmatched':'badge-unmatched' };
+    return '<span class="badge '+(map[cat]||'badge-unmatched')+'">'+(cat||'Unmatched')+'</span>';
+  }
+
+  function refreshPreview() {
+    const categorised = currentRows.map(r => categorise(r));
+    const unmatched = categorised.filter(r => r[7] === 'Unmatched').length;
+    const unmatchedEl = document.getElementById('stat-unmatched');
+    unmatchedEl.textContent = unmatched;
+    unmatchedEl.style.color = unmatched > 0 ? '#c0392b' : '#27ae60';
+
+    const warnBox = document.getElementById('warn-unmatched');
+    if (unmatched > 0) {
+      warnBox.style.display = 'block';
+      warnBox.textContent = unmatched + ' transaction' + (unmatched > 1 ? 's' : '') + ' didn\'t match any rule — *AccountCode and *TaxType will be blank. Review the rules below or fill in manually after importing.';
+    } else {
+      warnBox.style.display = 'none';
+    }
+
+    const tbody = document.getElementById('preview-body');
+    tbody.innerHTML = '';
+    categorised.slice(0, 8).forEach(row => {
+      const tr = document.createElement('tr');
+      addTd(tr, row[0]);
+      const tdAmt = document.createElement('td');
+      const amt = parseFloat(row[1]);
+      tdAmt.className = amt < 0 ? 'amount-neg' : 'amount-pos';
+      tdAmt.textContent = (amt >= 0 ? '+' : '') + row[1];
+      tr.appendChild(tdAmt);
+      addTd(tr, row[2]); addTd(tr, row[3]); addTd(tr, row[4]);
+      addTd(tr, row[5]); addTd(tr, row[6]);
+      const tdCat = document.createElement('td');
+      tdCat.innerHTML = badgeHTML(row[7]);
+      tr.appendChild(tdCat);
+      tbody.appendChild(tr);
+    });
+  }
+
+  function addTd(tr, text) {
+    const td = document.createElement('td');
+    td.textContent = text; td.title = text;
+    tr.appendChild(td);
+  }
+
+  function showResult(fileName, rows) {
+    document.getElementById('stat-file').textContent = fileName;
+    document.getElementById('stat-file').title = fileName;
+    document.getElementById('stat-rows').textContent = rows.length;
+    uploadSection.style.display = 'none';
+    resultSection.style.display = 'block';
+    refreshPreview();
+  }
+
+  function showError(msg) { errorMsg.textContent = msg; errorMsg.style.display = 'block'; }
+</script>
+</body>
+</html>
